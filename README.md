@@ -277,6 +277,8 @@ Esses são os que mais chamam atenção:
 
 ## Modelos de Machine Learning
 
+* [Machine Learning](bebes_abaixo_peso/ml.ipynb)
+
 Em nosso projeto utilizamos modelos:
 * Lineares: LogisticLasso, LogisticRidge e LogisticElasticNet
 * Arvores de Decisão: DecisionTree, RandomForest e XGBoost
