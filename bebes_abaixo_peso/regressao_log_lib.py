@@ -6,6 +6,7 @@ import statistics
 import seaborn as sns
 import math
 import matplotlib.pyplot as plt
+from statsmodels.nonparametric.smoothers_lowess import lowess
 
 def sumario_analise_var_numerica_por_percentil(data, x, y, q=10):
     """
@@ -26,6 +27,9 @@ def sumario_analise_var_numerica_por_percentil(data, x, y, q=10):
                       - p (média de y)
                       - logito de p
     """
+    # retirar os valores nulos
+    data = data[[x, y]].dropna().reset_index(drop=True)
+
     # Certificar-se de que a variável y está no formato numérico
     data[y] = pd.to_numeric(data[y], errors='coerce')
 
@@ -79,6 +83,9 @@ def analise_var_numerica_por_percentil(data, x, y, q=10, grafico='none'):
         >> resultado = analise_var_numerica_por_percentil(data, 'x', 'y', q=10, grafico='ambos')
         >> print(resultado)
     """
+    # retirar os valores nulos
+    data = data[[x, y]].dropna().reset_index(drop=True)
+    
     # Certificar-se de que a variável y está no formato numérico
     data[y] = pd.to_numeric(data[y], errors='coerce')
 
@@ -120,7 +127,7 @@ def analise_var_numerica_por_percentil(data, x, y, q=10, grafico='none'):
 
         elif grafico == 'logito':
             plt.scatter(summary['percentil'], summary['logito_p'], cmap='mako_r')
-            plt.title('Gráfico de Percentil x Logito de p')
+            plt.title(f'Gráfico de Percentil x Logito de p | {x}')
             plt.xlabel('Percentil')
             plt.ylabel('Logito de p')
             plt.grid(True)
@@ -696,3 +703,41 @@ def calcula_lift(target: pd.Series, p_chapeu: pd.Series, n_percentis: int =10) -
     dic_lift = {'taxa_resposta': taxa_resposta, 'lift': lift, '%': percentual}
 
     return pd.DataFrame(dic_lift)
+
+def plot_logit_smooth(df, var, target='ABAIXOPESO', frac=0.4):
+    
+    df_temp = df[[var, target]].dropna().copy()
+    
+    # Ordenar pela variável
+    df_temp = df_temp.sort_values(var)
+    
+    # Criar bins (percentis)
+    df_temp['bin'] = pd.qcut(df_temp[var], q=20, duplicates='drop')
+    
+    # Agregação
+    agg = df_temp.groupby('bin').agg({
+        var: 'mean',
+        target: 'mean'
+    }).reset_index()
+    
+    # Evitar infinito no logito
+    agg[target] = agg[target].clip(0.001, 0.999)
+    
+    # Logito
+    agg['logit'] = np.log(agg[target] / (1 - agg[target]))
+    
+    # LOWESS smoothing
+    smooth = lowess(agg['logit'], agg[var], frac=frac)
+    
+    # Plot
+    plt.figure(figsize=(8,5))
+    plt.scatter(agg[var], agg['logit'], alpha=0.6, label='Original')
+    plt.plot(smooth[:, 0], smooth[:, 1], color='red', linewidth=2, label='LOWESS')
+    
+    plt.title(f'{var} vs Logito (Suavizado)')
+    plt.xlabel(var)
+    plt.ylabel('Logito')
+    plt.legend()
+    plt.grid()
+    
+    plt.show()

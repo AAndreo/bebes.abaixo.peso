@@ -1,0 +1,24 @@
+# variaveis tipo float porem são categorias
+var_float_to_category = ['ESTCIVIL','BEBE','FUMA','ANEMIA','DOENCACARDIACA'
+                         ,'DOENCAPULMONAR','DIABETES','HERPES','HYDRAMNIOS','HEMOGLOB'
+                         ,'HIPERCRO','HIPER','ECLAMPSIA','COLOUTINCO','REMEDIOINFANTIL'
+                         ,'PREMATURO','DOENCARENAL','RHSENSIVEL','SANGRAUTERINO','AMNIO'
+                         ,'ULTRA','ULTNASC']
+
+# variaveis numericas
+var_numericas = ['PIDADE','MIDADE','PEDUC','MEDUC','NUMGRAVTOTAL'
+                 ,'PRENATAL','NASCMORTO','ABORTOS','ANOSMORTEFETAL','ANOSNASCVIDA'
+                 ,'FILHOSVIVOS','CIGARROSDIA','ALCOOLDIA']
+
+# variáveis numéricas que serão transformadas em bins, pois não possuem relação linear com a variável alvo
+var_num_not_linear = ['PIDADE','MIDADE','PEDUC','MEDUC','PRENATAL','NASCMORTO','ANOSMORTEFETAL','ALCOOLDIA']
+
+var_linear
+['NUMGRAVTOTAL', 'ANOSNASCVIDA', 'FILHOSVIVOS', 'ABORTOS', 'CIGARROSDIA']
+
+
+NUMGRAVTOTAL	Número de gravidez, incluindo esta
+FILHOSVIVOS	número de filhos anteriores que agora vivem
+ABORTOS	número de abortos
+NASCMORTO	número de nascidos vivos anteriores que agora estão mortos
+

@@ -116,13 +116,13 @@ class Eda_lib:
         """
         # data = self.dataframe[coluna].agg(['value_counts',lambda x : (x.value_counts(dropna=True) / self.dataframe.shape[0])*100]).reset_index().rename(columns={'index':coluna,'value_counts':'frequencia', '<lambda>':'porcentagem'}).sort_values(by='porcentagem', ascending=True)
         data = self.dataframe[coluna].value_counts(dropna=True).to_frame().reset_index().rename(columns=({'count':'frequencia'}))
-        data['porcentagem'] = (self.dataframe[coluna].value_counts(dropna=True) / self.dataframe.shape[0])*100
+        data['porcentagem'] = (data['frequencia'] / data['frequencia'].sum())*100
         # .agg(['value_counts',lambda x : (x.value_counts(dropna=True) / self.dataframe.shape[0])*100]).reset_index().rename(columns={'index':coluna,'value_counts':'frequencia', '<lambda>':'porcentagem'}).sort_values(by='porcentagem', ascending=True)
         return data.style.background_gradient(cmap=self.colormap, high=.5, subset=["porcentagem"])     
 
     def _frequencia_cat(self, coluna: str) -> pd.DataFrame:
         data = self.dataframe[coluna].value_counts(dropna=True).to_frame().reset_index().rename(columns=({'count':'frequencia'}))
-        data['porcentagem'] = (self.dataframe[coluna].value_counts(dropna=True) / self.dataframe.shape[0])*100
+        data['porcentagem'] = (data['frequencia'] / data['frequencia'].sum())*100
         return data.sort_values(by='porcentagem', ascending=True)
 
     def taxa_resposta(self, var_categorica: str, target: str) -> pd.DataFrame:
@@ -161,7 +161,7 @@ class Eda_lib:
         Teste de Normalidade dos dados (Saphiro)
         :param coluna: Coluna do dataframe que possue as categorias
         """
-        p_valor_shapiro = shapiro(self.dataframe[coluna])[1]
+        p_valor_shapiro = shapiro(self.dataframe[coluna].dropna())[1]
 
         # Interpretação
         print('----- Teste de Normalidade dos dados (Shapiro) -----')
@@ -295,8 +295,7 @@ class Eda_lib:
         return None
 
     def plot_boxplot(self, var_numerica:str, var_categorica:str) -> None:
-        fig, ax = plt.subplots(figsize=(16,8),dpi=75)
-        # sns.boxplot(data=self._dataframe, x=coluna, y=target, hue=coluna, palette=self.palette)
+        fig, ax = plt.subplots(figsize=(10,5),dpi=75)
         sns.boxplot(data=self.dataframe, x=var_categorica, y=var_numerica, hue=var_categorica, palette=self.palette,
                     meanprops={'marker' : 'D', 'markeredgecolor' : 'black', 'markersize' : 6},
                     showmeans=True, showfliers=True, showbox=True, showcaps=True, fill=True, linecolor='k')        
@@ -384,67 +383,44 @@ class Eda_lib:
 
     def pearson_corr(self, target:str, var_numericas:list, threshold:float) -> None:
         
-        vars = self.dataframe[var_numericas].select_dtypes(include='number')
+        vars = self.dataframe[var_numericas]
         # Plotando o heatmap
         plt.figure(figsize=(8, 4))
         sns.heatmap(vars.corr(numeric_only=True), annot=True, cmap=self._colormap, fmt=".2f",  linecolor='white', linewidths=.5)
-        # sns.heatmap(self.dataframe.drop(columns=[target]).select_dtypes(include='number').corr(numeric_only=True), annot=True, cmap=self._colormap, fmt=".2f",  linecolor='white', linewidths=.5)
         plt.title("Matriz de Correlação")
         plt.show()
         alpha = 0.05
 
-        # Executando o teste de Pearson entre as variaveis numericas
+        corr = vars.corr()
 
-        col_corr = set()  # Set das colunas correlacionadas
-        col_colinearidade = []
-        col_ant = []
+        high_corr = (
+            corr.where(abs(corr) > 0.7)
+                .stack()
+                .reset_index()
+)
+        high_corr.columns = ['X1', 'X2', 'Corr']
+        high_corr = high_corr[high_corr['X1'] != high_corr['X2']]
+        high_corr.loc[high_corr['Corr'].notna()]
 
-        for i in vars:
-            for j in vars:
-                col_ant.append(i)
-                if (i != j) and (j not in (col_ant)):
-                    pearson_coef, p_value = pearsonr(self.dataframe[i], self.dataframe[j])
-                    if abs(pearson_coef) >= threshold:
-                        col_corr.add(i)
-                        col_corr.add(j)
-                        col_colinearidade.append({'X1': i,
-                                                'X2': j,
-                                                'Coef. Pearson': pearson_coef,
-                                                'P-value': p_value,
-                                                'Colinearidade' : True if p_value <= 0.05 else False})
-                        
+
+        col_corr = set(high_corr.loc[high_corr['Corr'].notna()]['X1'])  # Set das colunas correlacionadas
+                     
         if len(col_corr) > 0:   # Verifica se existem variáveis com correlação acima do threshold   
             print('')
-            # Hipóteses
-            print('----- Hipóteses ---------------------------------------------------------------------------------')
-            print(f'H0 : p = 0 => Não existe correlação significativa entre as variáveis.')
-            print(f'Ha : p ≠ 0 => Existe correlação significativa entre as variáveis.')    
-            print(f'Nível de significância de {alpha}.')    
-            print('-------------------------------------------------------------------------------------------------')
-            print('') 
             print(f'Threshold (corte): {threshold}')                         
-            print(pd.DataFrame(col_colinearidade))
+            print(high_corr.loc[high_corr['Corr'].notna()])
 
             if self.dataframe[target].dtypes.name not in ['object', 'category', 'str']: # Verifica se o y eh categorico
+                print('') 
                 print('----- Correlação das variáveis X com y -----')
                 list_var = list(col_corr)
                 list_var.append(target)
+
                 # Plotando o heatmap
                 plt.figure(figsize=(8, 4))
                 sns.heatmap(self.dataframe[list_var].corr()[target].to_frame(), annot=True, cmap=self._colormap, fmt=".2f",  linecolor='white', linewidths=.5)
                 plt.title("Matriz de Correlação")
                 plt.show()
-                col_colinearidade = []
-                vars = col_corr
-                for i in vars:
-                    pearson_coef, p_value = pearsonr(self.dataframe[i], self.dataframe[target])
-                    if abs(pearson_coef) >= threshold:
-                        col_colinearidade.append({'X1': i,
-                                                    'y': target,
-                                                    'Coef. Pearson': pearson_coef,
-                                                    'P-value': p_value,
-                                                    'Colinearidade' : True if p_value <= 0.05 else False})
-                print(pd.DataFrame(col_colinearidade))
         else :
             print(f'Utilizando o threshold (corte): {threshold}, não foram encontrados casos de multicolinearidade.')
         print('')
